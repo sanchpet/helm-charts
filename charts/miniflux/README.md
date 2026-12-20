@@ -40,6 +40,7 @@ Check it with `helm test miniflux`.
 ## Good to know
 
 - Any [Miniflux setting](https://miniflux.app/docs/configuration.html) goes into `config` under its own name. Secret ones are refused there: pass them with `extraEnv` or `envFrom`.
+- Miniflux exits when it cannot reach the database on start, so on the first install with `cnpg.enabled` it restarts a few times until the cluster is up.
 - The CloudNativePG cluster and its data outlive `helm uninstall`: delete the `Cluster` yourself. It has one instance and no backups until `cnpg.spec` says otherwise.
 - A new Miniflux version migrates the database on start, and there is no way back without a backup.
 - The administrator is created only if absent. Changing the password in the Secret later does nothing.
