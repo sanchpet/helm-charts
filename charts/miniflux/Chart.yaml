@@ -1,6 +1,7 @@
 apiVersion: v2
 name: miniflux
-description: Miniflux, a minimalist and opinionated feed reader, on your PostgreSQL or a CloudNativePG cluster
+description: Miniflux, a minimalist and opinionated feed reader, on your
+  PostgreSQL or a CloudNativePG cluster
 type: application
 version: 0.1.0
 appVersion: 2.3.6
@@ -9,7 +10,7 @@ home: https://github.com/sanchpet/helm-charts/tree/main/charts/miniflux
 icon: https://raw.githubusercontent.com/miniflux/logo/master/icon.svg
 sources:
   - https://github.com/miniflux/v2
-keywords: [miniflux, rss, atom, feed-reader]
+keywords: [ miniflux, rss, atom, feed-reader ]
 maintainers:
   - name: sanchpet
     url: https://github.com/sanchpet
