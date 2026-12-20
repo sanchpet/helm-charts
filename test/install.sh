@@ -22,7 +22,7 @@ check() { # values file, admin, password, base path
   kubectl -n "$ns" apply -f test/postgres.yaml >/dev/null
   kubectl -n "$ns" rollout status deployment/postgres --timeout 3m >/dev/null
   helm install reader charts/miniflux -n "$ns" --values "$1" --wait --timeout 5m >/dev/null
-  helm test reader -n "$ns" >/dev/null
+  helm test reader -n "$ns" >/dev/null || { kubectl -n "$ns" logs --prefix -l job-name=reader-miniflux-test; return 1; }
   # From inside the cluster, through the Service: no port-forward to race with.
   kubectl -n "$ns" exec deployment/postgres -- \
     wget -qO- --header "Authorization: Basic $(printf '%s:%s' "$2" "$3" | base64)" \
