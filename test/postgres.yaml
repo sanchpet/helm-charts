@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: fixtures
+stringData:
+  uri: postgres://miniflux:test@postgres:5432/miniflux?sslmode=disable
+  password: test-password
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - {name: POSTGRES_USER, value: miniflux}
+            - {name: POSTGRES_PASSWORD, value: test}
+          readinessProbe:
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, miniflux]}
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432}]
