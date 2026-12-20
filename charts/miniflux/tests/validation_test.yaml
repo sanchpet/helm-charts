@@ -1,0 +1,35 @@
+suite: validation
+templates: [deployment.yaml]
+set:
+  database.existingSecret.name: db-app
+  admin.existingSecret.name: admin
+tests:
+  - it: needs a database
+    set: {database.existingSecret.name: ""}
+    asserts: [{failedTemplate: {errorPattern: "needs PostgreSQL"}}]
+  - it: refuses two database sources
+    set: {database.url: "postgres://db"}
+    asserts: [{failedTemplate: {errorPattern: "either database.url or"}}]
+  - it: needs an initial password for the administrator
+    set: {admin.existingSecret.name: ""}
+    asserts: [{failedTemplate: {errorPattern: "admin.create=false"}}]
+  - it: refuses a secret in the plain settings
+    set: {config.OAUTH2_CLIENT_SECRET: x}
+    asserts: [{failedTemplate: {errorPattern: "is a secret"}}]
+  - it: refuses a setting the chart owns
+    set: {config.LISTEN_ADDR: ":80"}
+    asserts: [{failedTemplate: {errorPattern: "set by the chart"}}]
+  - it: needs networks for the metrics
+    set: {metrics.enabled: true}
+    asserts: [{failedTemplate: {errorPattern: "allowedNetworks"}}]
+  - it: needs metrics for the ServiceMonitor
+    set: {metrics.serviceMonitor.enabled: true}
+    asserts: [{failedTemplate: {errorPattern: "needs metrics.enabled"}}]
+  - it: rejects an unknown value
+    set: {replicas: 2}
+    asserts: [{failedTemplate: {errorPattern: "replicas"}}]
+  - it: needs a connection URL when the cluster gets its own user secret
+    set:
+      database.existingSecret.name: ""
+      cnpg: {enabled: true, spec: {bootstrap: {initdb: {secret: {name: user}}}}}
+    asserts: [{failedTemplate: {errorPattern: "writes no connection URL"}}]

@@ -1,0 +1,21 @@
+# Existing secrets, a path in BASE_URL, metrics and a custom service port.
+database:
+  existingSecret:
+    name: fixtures
+    key: uri
+admin:
+  username: owner
+  existingSecret:
+    name: fixtures
+config:
+  BASE_URL: http://reader.example.org/feeds/
+  POLLING_FREQUENCY: 120
+  WEBAUTHN: true
+metrics:
+  enabled: true
+  allowedNetworks: [127.0.0.1/8, "::1/128"]
+service:
+  port: 8080
+resources:
+  requests: {cpu: 10m, memory: 64Mi}
+  limits: {memory: 64Mi}

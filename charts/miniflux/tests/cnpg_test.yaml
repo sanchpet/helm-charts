@@ -1,0 +1,39 @@
+suite: cnpg
+templates: [cnpg-cluster.yaml, deployment.yaml]
+release: {name: reader}
+set:
+  admin.existingSecret.name: admin
+  cnpg.enabled: true
+tests:
+  - it: connects with the secret the operator writes
+    asserts:
+      - equal: {path: metadata.name, value: reader-miniflux-db}
+        template: cnpg-cluster.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: reader-miniflux-db-app, key: uri}}}
+        template: deployment.yaml
+  - it: keeps the database when the release goes away
+    template: cnpg-cluster.yaml
+    asserts:
+      - equal: {path: 'metadata.annotations["helm.sh/resource-policy"]', value: keep}
+  - it: merges the spec over the defaults
+    template: cnpg-cluster.yaml
+    set: {cnpg.spec: {instances: 2, storage: {storageClass: fast}}}
+    asserts:
+      - equal:
+          path: spec
+          value: {instances: 2, storage: {size: 2Gi, storageClass: fast}, bootstrap: {initdb: {database: miniflux, owner: miniflux}}}
+  - it: prefers a given connection URL
+    template: deployment.yaml
+    set:
+      database.existingSecret: {name: own, key: DATABASE_URL}
+      cnpg.spec.bootstrap.initdb.secret.name: user
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: own, key: DATABASE_URL}}}
+  - it: creates no cluster unless asked
+    template: cnpg-cluster.yaml
+    set: {cnpg.enabled: false, database.existingSecret.name: own}
+    asserts: [{hasDocuments: {count: 0}}]

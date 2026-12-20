@@ -1,0 +1,66 @@
+suite: deployment
+templates: [deployment.yaml, secret.yaml]
+release: {name: reader}
+set:
+  database.existingSecret.name: db-app
+  admin.existingSecret.name: admin
+tests:
+  - it: reads both credentials from existing secrets and creates none
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: db-app, key: uri}}}
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: admin, key: password}}}
+        template: deployment.yaml
+      - hasDocuments: {count: 0}
+        template: secret.yaml
+  - it: puts inline credentials in a secret and restarts the pod when they change
+    set:
+      database: {url: "postgres://u:p@db/miniflux", existingSecret: {name: ""}}
+      admin: {password: first, existingSecret: {name: ""}}
+    asserts:
+      - equal: {path: stringData.database-url, value: "postgres://u:p@db/miniflux"}
+        template: secret.yaml
+      - equal: {path: stringData.admin-password, value: first}
+        template: secret.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: reader-miniflux, key: database-url}}}
+        template: deployment.yaml
+      - exists: {path: 'spec.template.metadata.annotations["checksum/secret"]'}
+        template: deployment.yaml
+  - it: creates no administrator when told so
+    template: deployment.yaml
+    set: {admin.create: false}
+    asserts:
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: CREATE_ADMIN}, any: true}
+      - notContains: {path: "spec.template.spec.containers[0].env", content: {name: ADMIN_PASSWORD}, any: true}
+  - it: writes numbers and booleans as Miniflux reads them
+    template: deployment.yaml
+    set: {config: {CLEANUP_ARCHIVE_BATCH_SIZE: 10000000, WEBAUTHN: true, LOG_LEVEL: debug}}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: CLEANUP_ARCHIVE_BATCH_SIZE, value: "10000000"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: WEBAUTHN, value: "true"}}
+      - contains: {path: "spec.template.spec.containers[0].env", content: {name: LOG_LEVEL, value: debug}}
+  - it: uses the distroless image of the app version unless a tag is given
+    template: deployment.yaml
+    chart: {appVersion: 9.9.9}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "ghcr.io/miniflux/miniflux:9.9.9-distroless"}
+  - it: takes a tag as it is
+    template: deployment.yaml
+    set: {image.tag: 2.3.5}
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].image", value: "ghcr.io/miniflux/miniflux:2.3.5"}
+  - it: never lets liveness depend on the database
+    template: deployment.yaml
+    asserts:
+      - equal: {path: "spec.template.spec.containers[0].livenessProbe.httpGet.path", value: /healthz}
+      - equal: {path: "spec.template.spec.containers[0].readinessProbe.httpGet.path", value: /readyz}
+  - it: keeps the chart version off the pods, so a chart release alone restarts nothing
+    template: deployment.yaml
+    asserts:
+      - notExists: {path: 'spec.template.metadata.labels["helm.sh/chart"]'}

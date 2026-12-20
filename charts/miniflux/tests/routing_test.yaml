@@ -1,0 +1,54 @@
+suite: routing
+templates: [httproute.yaml, ingress.yaml, service.yaml, servicemonitor.yaml]
+release: {name: miniflux}
+set:
+  database.existingSecret.name: db-app
+  admin.existingSecret.name: admin
+tests:
+  - it: exposes nothing by default
+    asserts:
+      - hasDocuments: {count: 0}
+        template: httproute.yaml
+      - hasDocuments: {count: 0}
+        template: ingress.yaml
+      - hasDocuments: {count: 0}
+        template: servicemonitor.yaml
+  - it: renders each route under its own name
+    template: httproute.yaml
+    set:
+      service.port: 8080
+      httpRoutes:
+        main: {parentRefs: [{name: public}], hostnames: [reader.example.org]}
+        redirect:
+          parentRefs: [{name: public}]
+          rules: [{filters: [{type: RequestRedirect, requestRedirect: {scheme: https}}]}]
+    asserts:
+      - hasDocuments: {count: 2}
+      - equal: {path: metadata.name, value: miniflux}
+        documentIndex: 0
+      - equal: {path: "spec.rules[0].backendRefs", value: [{name: miniflux, port: 8080}]}
+        documentIndex: 0
+      - equal: {path: metadata.name, value: miniflux-redirect}
+        documentIndex: 1
+      - notExists: {path: "spec.rules[0].backendRefs"}
+        documentIndex: 1
+  - it: follows the path of BASE_URL
+    set:
+      config.BASE_URL: https://example.org/feeds/
+      ingress: {enabled: true, hosts: [example.org]}
+      metrics: {enabled: true, allowedNetworks: [10.0.0.0/8], serviceMonitor: {enabled: true}}
+    asserts:
+      - equal: {path: "spec.rules[0].http.paths[0].path", value: /feeds}
+        template: ingress.yaml
+      - equal: {path: "spec.endpoints[0].path", value: /feeds/metrics}
+        template: servicemonitor.yaml
+  - it: serves the root without a path
+    set:
+      config.BASE_URL: https://example.org/
+      ingress: {enabled: true, hosts: [example.org]}
+      metrics: {enabled: true, allowedNetworks: [10.0.0.0/8], serviceMonitor: {enabled: true}}
+    asserts:
+      - equal: {path: "spec.rules[0].http.paths[0].path", value: /}
+        template: ingress.yaml
+      - equal: {path: "spec.endpoints[0].path", value: /metrics}
+        template: servicemonitor.yaml

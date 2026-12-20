@@ -1,0 +1,12 @@
+{{- if .Values.config.BASE_URL }}
+Miniflux will be at {{ .Values.config.BASE_URL }}
+{{- else }}
+config.BASE_URL is not set: links, OAuth2 and passkeys need the address users open.
+{{- end }}
+
+Without an ingress or a route:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "miniflux.fullname" . }} 8080:{{ .Values.service.port }}
+{{- if .Values.admin.create }}
+
+Sign in as {{ .Values.admin.username }}. The password in the Secret is only the initial one: changing it there later has no effect.
+{{- end }}

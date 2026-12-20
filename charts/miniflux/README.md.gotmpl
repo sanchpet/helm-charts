@@ -1,0 +1,49 @@
+# miniflux
+
+A Helm chart for [Miniflux](https://miniflux.app), a minimalist feed reader, running the upstream image. It is not an official chart.
+
+It needs PostgreSQL: any existing one, or a [CloudNativePG](https://cloudnative-pg.io) cluster the chart creates when that operator is installed.
+
+## Install
+
+```sh
+kubectl create secret generic miniflux-admin --from-literal=password=<initial password>
+helm install miniflux oci://ghcr.io/sanchpet/charts/miniflux --values values.yaml
+```
+
+```yaml
+config:
+  BASE_URL: https://reader.example.org/
+cnpg:
+  enabled: true
+admin:
+  existingSecret:
+    name: miniflux-admin
+httpRoutes:
+  main:
+    parentRefs:
+      - {name: public, namespace: gateway, sectionName: https}
+    hostnames: [reader.example.org]
+```
+
+For another PostgreSQL leave `cnpg` out and name a Secret with the connection URL:
+
+```yaml
+database:
+  existingSecret:
+    name: miniflux-database
+    key: uri
+```
+
+Check it with `helm test miniflux`.
+
+## Good to know
+
+- Any [Miniflux setting](https://miniflux.app/docs/configuration.html) goes into `config` under its own name. Secret ones are refused there: pass them with `extraEnv` or `envFrom`.
+- The CloudNativePG cluster and its data outlive `helm uninstall`: delete the `Cluster` yourself. It has one instance and no backups until `cnpg.spec` says otherwise.
+- A new Miniflux version migrates the database on start, and there is no way back without a backup.
+- The administrator is created only if absent. Changing the password in the Secret later does nothing.
+- When the database is down the pod becomes unready but is not restarted.
+- Changing a Secret that the chart did not create does not restart the pod.
+
+{{ template "chart.valuesSection" . }}

@@ -1,0 +1,5 @@
+cnpg:
+  enabled: true
+admin:
+  existingSecret:
+    name: fixtures

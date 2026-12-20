@@ -1,0 +1,6 @@
+.DS_Store
+.git/
+*.tgz
+*.gotmpl
+/ci/
+/tests/

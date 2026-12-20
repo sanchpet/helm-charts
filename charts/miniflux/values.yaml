@@ -1,0 +1,140 @@
+# -- Replaces the chart name in resource names.
+nameOverride: ""
+# -- Replaces the whole resource name.
+fullnameOverride: ""
+
+# -- Every replica polls the feeds on its own, so a second one fetches them twice.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/miniflux/miniflux
+  # -- Defaults to `<appVersion>-distroless`. A digest can follow: `2.3.6-distroless@sha256:...`.
+  tag: ""
+  pullPolicy: IfNotPresent
+# -- Names of pull secrets: `[{name: my-secret}]`.
+imagePullSecrets: []
+
+# -- Miniflux [settings](https://miniflux.app/docs/configuration.html) that are not secret, by
+# their environment variable name. `BASE_URL` is the address users open.
+config: {}
+  # BASE_URL: https://reader.example.org/
+  # POLLING_FREQUENCY: 60
+  # WEBAUTHN: true
+
+database:
+  # -- Connection URL. Leave both ways empty with `cnpg.enabled`. The chart puts it in a Secret; prefer `existingSecret`.
+  url: ""
+  existingSecret:
+    # -- Secret with the connection URL. For a CloudNativePG cluster `db` it is `db-app`.
+    name: ""
+    # -- Key of the URL.
+    key: uri
+
+cnpg:
+  # -- Create a [CloudNativePG](https://cloudnative-pg.io) cluster `<fullname>-db`. Its operator must
+  # be installed. Without another `database` the chart connects with the Secret the operator writes.
+  enabled: false
+  # -- By default Helm leaves the cluster and its data in place on uninstall or when this is disabled.
+  annotations:
+    helm.sh/resource-policy: keep
+  # -- Any field of the [Cluster spec](https://cloudnative-pg.io/documentation/current/cloudnative-pg.v1/#clusterspec),
+  # merged over these. Pin `imageName` to choose the PostgreSQL version, and set up backups here.
+  spec:
+    instances: 1
+    storage:
+      size: 2Gi
+    bootstrap:
+      initdb:
+        database: miniflux
+        owner: miniflux
+
+admin:
+  # -- Create an administrator on start if the user does not exist. An existing one is not changed.
+  create: true
+  username: admin
+  # -- Initial password. The chart puts it in a Secret; prefer `existingSecret`.
+  password: ""
+  existingSecret:
+    # -- Secret with the initial password.
+    name: ""
+    # -- Key of the password.
+    key: password
+
+# -- Extra environment variables, for example a secret setting:
+# `{name: OAUTH2_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: ..., key: ...}}}`.
+extraEnv: []
+# -- Secrets or ConfigMaps to read environment variables from.
+envFrom: []
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # -- Host names. Each gets the path of `config.BASE_URL`, or `/`.
+  hosts: []
+  tls: []
+
+# -- Gateway API routes by name. `main` is named like the release, others get their key as a suffix.
+# Each takes `parentRefs`, `hostnames`, `annotations` and `rules`; without `rules` it sends
+# everything to Miniflux.
+httpRoutes: {}
+  # main:
+  #   parentRefs:
+  #     - name: public
+  #       namespace: gateway
+  #       sectionName: https
+  #   hostnames: [reader.example.org]
+
+metrics:
+  # -- Serve Prometheus metrics at `/metrics`, on the same port as the reader.
+  enabled: false
+  # -- Networks that may read the metrics, required when they are enabled. Miniflux checks the
+  # address that connects to it: if an ingress or gateway falls into these networks, the metrics
+  # are public. Then also set `METRICS_USERNAME` and `METRICS_PASSWORD`.
+  allowedNetworks: []
+  serviceMonitor:
+    # -- Create a ServiceMonitor (needs the Prometheus Operator CRDs).
+    enabled: false
+    interval: 1m
+    labels: {}
+    # -- Credentials as in the ServiceMonitor API, when `METRICS_USERNAME` is set.
+    basicAuth: {}
+
+# -- For example `{requests: {cpu: 10m, memory: 64Mi}, limits: {memory: 64Mi}}`.
+resources: {}
+
+# -- How long migrations may take on start before the container is restarted: 10 s each.
+startupFailureThreshold: 60
+
+# -- Deployment strategy.
+strategy:
+  type: RollingUpdate
+deploymentAnnotations: {}
+podAnnotations: {}
+podLabels: {}
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+# -- Service account of the pod. Miniflux does not use the Kubernetes API, so none is created and no
+# token is mounted.
+serviceAccountName: ""
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+# -- Extra volumes, for example a CA bundle.
+extraVolumes: []
+extraVolumeMounts: []

@@ -1,0 +1,53 @@
+# Every optional object, for rendering only: the CRDs are not on the test cluster.
+database:
+  existingSecret:
+    name: db-app
+admin:
+  create: false
+config:
+  BASE_URL: https://reader.example.org/
+extraEnv:
+  - name: OAUTH2_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef: {name: oidc, key: secret}
+envFrom:
+  - secretRef: {name: more}
+ingress:
+  enabled: true
+  className: nginx
+  hosts: [reader.example.org]
+  tls:
+    - secretName: reader-tls
+      hosts: [reader.example.org]
+httpRoutes:
+  main:
+    parentRefs: [{name: public, namespace: gateway, sectionName: https}]
+    hostnames: [reader.example.org]
+  redirect:
+    parentRefs: [{name: public, namespace: gateway, sectionName: http}]
+    hostnames: [reader.example.org]
+    rules:
+      - filters:
+          - type: RequestRedirect
+            requestRedirect: {scheme: https, statusCode: 301}
+metrics:
+  enabled: true
+  allowedNetworks: [10.0.0.0/8]
+  serviceMonitor:
+    enabled: true
+    labels: {release: prometheus}
+    basicAuth:
+      username: {name: metrics, key: username}
+      password: {name: metrics, key: password}
+imagePullSecrets: [{name: pull}]
+serviceAccountName: reader
+priorityClassName: low
+nodeSelector: {kubernetes.io/os: linux}
+tolerations: [{key: a, operator: Exists}]
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector: {matchLabels: {app.kubernetes.io/name: miniflux}}
+extraVolumes: [{name: ca, configMap: {name: ca}}]
+extraVolumeMounts: [{name: ca, mountPath: /etc/ssl/extra, readOnly: true}]
