@@ -16,7 +16,7 @@ helm install cnpg cloudnative-pg --repo https://cloudnative-pg.github.io/charts 
   -n cnpg-system --create-namespace --wait --timeout 5m >/dev/null
 
 check() { # values file, admin, password, base path
-  local ns; ns=$(basename "$1" -values.yaml)
+  local ns; ns=test-$(basename "$1" -values.yaml)
   echo "== $ns"
   kubectl create namespace "$ns" >/dev/null
   kubectl -n "$ns" apply -f test/postgres.yaml >/dev/null
