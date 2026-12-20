@@ -1,5 +1,6 @@
-apiVersion: v1
-kind: Pod
+# A Job, because the Service may not route to a pod that has only just become ready.
+apiVersion: batch/v1
+kind: Job
 metadata:
   name: {{ include "miniflux.fullname" . }}-test
   labels:
@@ -8,17 +9,21 @@ metadata:
     helm.sh/hook: test
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
 spec:
-  restartPolicy: Never
-  automountServiceAccountToken: false
-  {{- with .Values.imagePullSecrets }}
-  imagePullSecrets:
-    {{- toYaml . | nindent 4 }}
-  {{- end }}
-  securityContext:
-    {{- toYaml .Values.podSecurityContext | nindent 4 }}
-  containers:
-    - name: ready
-      image: {{ include "miniflux.image" . }}
-      command: [/usr/bin/miniflux, -healthcheck, "http://{{ include "miniflux.fullname" . }}:{{ .Values.service.port }}/readyz"]
+  backoffLimit: 3
+  activeDeadlineSeconds: 120
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
-        {{- toYaml .Values.securityContext | nindent 8 }}
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: ready
+          image: {{ include "miniflux.image" . }}
+          command: [/usr/bin/miniflux, -healthcheck, "http://{{ include "miniflux.fullname" . }}:{{ .Values.service.port }}/readyz"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
