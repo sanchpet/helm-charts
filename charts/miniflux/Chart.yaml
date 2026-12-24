@@ -4,7 +4,7 @@ description: Miniflux, a minimalist and opinionated feed reader, on your
   PostgreSQL or a CloudNativePG cluster
 type: application
 version: 0.1.0
-appVersion: 2.3.6
+appVersion: 2.3.7
 kubeVersion: ">=1.29.0-0"
 home: https://github.com/sanchpet/helm-charts/tree/main/charts/miniflux
 icon: https://raw.githubusercontent.com/miniflux/logo/master/icon.svg
